@@ -1,0 +1,55 @@
+title Three Eggs
+// You are a hen with cold eggs. Push each one into a nest. You can push and never pull.
+mode topdown
+style paper
+touch swipe
+env background=#20302c
+svg hen px=128 <<END
+<svg viewBox="0 0 64 64"><path d="M10 38Q8 18 30 18Q34 6 46 10Q56 14 52 28Q56 52 32 54Q12 54 10 38Z" fill="#f4ead6"/><path d="M38 9Q40 2 45 7Q50 3 51 12Z" fill="#d8432f"/><path d="M53 20L62 24L53 28Z" fill="#eaa52f"/><circle cx="46" cy="19" r="2.6" fill="#1b1512"/><path d="M18 34Q28 48 40 34Q30 38 18 34Z" fill="#d9c7a4"/></svg>
+END
+svg egg px=128 <<END
+<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="19" ry="23" fill="#9cc7d8"/><circle cx="26" cy="32" r="3" fill="#5c93a8"/><circle cx="38" cy="42" r="4" fill="#5c93a8"/><circle cx="34" cy="24" r="2" fill="#5c93a8"/></svg>
+END
+svg nest px=128 <<END
+<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#8a5a2c"/><circle cx="32" cy="32" r="18" fill="#4f3119"/><path d="M8 24L30 8M34 57L58 40M7 40L26 58M38 7L57 26" stroke="#c98f4a" stroke-width="4"/></svg>
+END
+svg hedge px=128 <<END
+<svg viewBox="0 0 32 32"><rect width="32" height="32" fill="#35604a"/><circle cx="8" cy="8" r="6" fill="#467a5b"/><circle cx="24" cy="10" r="7" fill="#3f7053"/><circle cx="14" cy="24" r="7" fill="#467a5b"/><circle cx="28" cy="27" r="4" fill="#548a66"/></svg>
+END
+tile # hedge
+spawn floor square at=4,4 scale=9 color=#c9b98f texture=noise layer=-2 body=none
+tile n nest solid=0 single=1 layer=1 name=nest tags=nest
+tile e egg body=dynamic single=1 scale=0.8 layer=3 name=egg tags=push,egg
+spawn hen hen control=grid speed=7 scale=0.95 layer=4
+tile @ @hen
+map yard <<END
+#########
+#...#...#
+#.@e..n.#
+#...#e..#
+##.##.###
+#.e...n.#
+#...#...#
+#.n.#...#
+#########
+END
+camera pos=4,4 ortho=10.5
+ui steps x=28 y=24 size=2.4 text="0 steps"
+ui again button=1 x=1160 y=24 w=180 h=52 text="Start again"
+game <<END
+fn start() { vars.steps = 0; vars.last = get("hen").pos; }
+fn update(dt) {
+  if ui_clicked("again") || pressed("r") { restart(); }
+  let hen = get("hen");
+  if distance(hen.pos, vars.last) > 0.9 { vars.last = hen.pos; vars.steps += 1; sound("step"); }
+  ui("steps", "" + vars.steps + " steps");
+  let warm = 0;
+  for egg in tagged("egg") {
+    let nest = nearest("nest", egg.pos);
+    let there = distance(vec2(nest.x, nest.y), vec2(egg.x, egg.y)) < 0.15;
+    egg.color = if there { "#ffd27a" } else { "white" };
+    if there { warm += 1; }
+  }
+  if warm == 3 { win("Three warm eggs in " + vars.steps + " steps"); }
+}
+END

@@ -1,0 +1,57 @@
+title Desk Grand Prix
+// A toy car, a desk in the evening, three laps against the clock.
+style real
+env sky=#141b3a,#5a3550 sun=-0.35,-0.5,0.6 sun_color=#ffc98a sun_power=2.6 ambient=0.32 bloom=0.6
+spawn desk cube at=0,-0.5,0 scale=130,1,90 color=#a86f3f texture=wood uv=3 rough=0.35 body=static
+shape track road="-30,0.02,-18 0,0.02,-24 30,0.02,-18 38,0.02,2 22,0.02,14 6,0.02,2 -8,0.02,4 -14,0.02,20 -34,0.02,18 -40,0.02,0" w=8 deep=0.06 loop=1
+spawn road track pos=0,0,0 color=#3b4152 rough=0.8 body=none
+shape line road="-30,0.05,-18 0,0.05,-24 30,0.05,-18 38,0.05,2 22,0.05,14 6,0.05,2 -8,0.05,4 -14,0.05,20 -34,0.05,18 -40,0.05,0" w=0.35 deep=0.05 loop=1
+spawn paint line pos=0,0,0 color=#ffe08a body=none
+prefab car color=#d2403a <<BODY
+spawn {id} cube at=0,0.5,0 scale=1.3,0.45,2.6 color={color} rough=0.2 coat=1 body=dynamic
+spawn {id}_cab cube at=0,0.8,-0.1 scale=0.78,0.9,0.45 color=#14161c rough=0.1 parent={id}
+spawn {id}_w cylinder at=-0.5,-0.4,0.3 scale=0.9,0.25,0.42 rot=0,0,90 color=#101014 parent={id}
+spawn {id}_x cylinder at=0.5,-0.4,0.3 scale=0.9,0.25,0.42 rot=0,0,90 color=#101014 parent={id}
+spawn {id}_y cylinder at=-0.5,-0.4,-0.3 scale=0.9,0.25,0.42 rot=0,0,90 color=#101014 parent={id}
+spawn {id}_z cylinder at=0.5,-0.4,-0.3 scale=0.9,0.25,0.42 rot=0,0,90 color=#101014 parent={id}
+light {id}_l parent={id} pos=0,0.4,0.6 cone=60 color=#fff0cc intensity=30 range=26
+BODY
+spawn car car at=-8,0,-23.3 rot=0,95,0 control=car speed=23 turn=125 accel=16 grip=5 tags=player sound=motor loud=0.5
+camera follow=car mode=chase dist=7 height=3 fov=66
+spawn lamp cylinder at=0,13,-42 scale=9,5,9 color=#2f7f6d metal=0.3 rough=0.4
+spawn stand cylinder at=0,6,-45 scale=0.8,14,0.8 color=#2f7f6d metal=0.3 body=static
+light bulb pos=0,11,-38 color=#ffcf8a intensity=600 range=70
+spawn mug cylinder at=20,4,-4 scale=8,8,8 color=#e9e2d2 rough=0.3 body=static
+spawn books cube at=-22,1.5,2 scale=14,3,9 rot=0,14,0 color=#3a5f8f body=static
+spawn books2 cube at=-21,4,2 scale=12,2,8 rot=0,4,0 color=#b0503d body=static
+spawn pencil cylinder at=6,0.6,34 scale=1.2,40,1.2 rot=0,8,90 color=#e2b13a body=static
+spawn dice* cube at=-3,1.2,-10;1,1.2,-12 scale=2.4 color=#f3efe4 rot=0,30,0 body=dynamic mass=0.3
+ui lap x=28 y=24 size=2.8 text="Lap 1 of 3"
+ui key x=1252 y=676 size=1.6 align=right text="R puts you back on the road"
+ui time x=640 y=22 size=3.4 align=center font=mono text="0.0"
+ui best x=1252 y=28 size=1.8 align=right text=""
+game <<END
+fn start() {
+  vars.lap = 1; vars.at = 1; vars.began = 0.0;
+  vars.marks = [vec3(0,0,-24), vec3(30,0,-18), vec3(38,0,2), vec3(22,0,14), vec3(6,0,2), vec3(-8,0,4), vec3(-14,0,20), vec3(-34,0,18), vec3(-40,0,0), vec3(-30,0,-18)];
+  let b = load("best", 0.0); if b > 0.0 { ui("best", "Best " + fmt(b, 1)); }
+}
+fn update(dt) {
+  let car = get("car"); let t = time(); ui("time", fmt(t, 1));
+  // over the edge of the desk, or R when stuck: back to the last place that was passed
+  if car.y < -3.0 || pressed("r") {
+    let back = vars.marks[(vars.at + 9) % 10]; let next = vars.marks[vars.at % 10];
+    car.vel = vec3(0.0, 0.0, 0.0); car.pos = back + vec3(0.0, 0.6, 0.0); car.look_at(vec3(next.x, 0.6, next.z)); sound("bounce");
+  }
+  let to = vars.marks[vars.at % 10]; let d = car.pos - to; d.y = 0.0;
+  // ten places round the track have to be passed in their order, so nobody can cut across the desk
+  if length(d) < 6.5 {
+    vars.at += 1; sound("tick");
+    if vars.at % 10 == 1 && vars.at > 1 {
+      vars.lap += 1; sound("bell"); popup("Lap " + fmt(t - vars.began, 1), car.pos, "gold"); vars.began = t;
+      if vars.lap > 3 { let b = load("best", 0.0); if b == 0.0 || t < b { save("best", t); } win("Three laps in " + fmt(t, 1) + " seconds"); return; }
+      ui("lap", "Lap " + vars.lap + " of 3");
+    }
+  }
+}
+END

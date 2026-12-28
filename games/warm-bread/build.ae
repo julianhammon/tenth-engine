@@ -1,0 +1,65 @@
+title Warm Bread
+// You are a bun, fresh from the oven. Reach the window before you go cold. A stove warms you up again.
+mode 2d
+style paper
+env sky=#2a2140..#b9705a
+svg bun px=128 <<END
+<svg viewBox="0 0 64 64"><path d="M6 44Q4 14 32 12Q60 14 58 44Q58 54 48 54H16Q6 54 6 44Z" fill="#d98a3d"/><path d="M12 32Q16 18 32 17Q48 18 52 32Q32 24 12 32Z" fill="#f2b765"/><circle cx="24" cy="40" r="4" fill="#2a1a14"/><circle cx="42" cy="40" r="4" fill="#2a1a14"/><path d="M28 47Q33 51 38 47" stroke="#2a1a14" stroke-width="3" fill="none"/></svg>
+END
+svg window px=256 <<END
+<svg viewBox="0 0 64 96"><rect width="64" height="96" rx="6" fill="#6b4231"/><rect x="7" y="7" width="50" height="82" fill="#ffd98a"/><path d="M29 7h6v82h-6zM7 44h50v6H7z" fill="#6b4231"/></svg>
+END
+svg crust px=64 <<END
+<svg viewBox="0 0 16 16"><path d="M0 0H16V6Q12 9 8 6T0 6Z" fill="#e8b46a"/></svg>
+END
+svg brick px=128 <<END
+<svg viewBox="0 0 32 32"><rect width="32" height="32" fill="#6b3f4a"/><path d="M0 0h15v7H0zM17 0h15v7H17zM0 9h7v6H0zM9 9h15v6H9zM26 9h6v6h-6zM0 17h15v6H0zM17 17h15v6H17zM0 25h7v7H0zM9 25h15v7H9zM26 25h6v7h-6z" fill="#7d4c55"/></svg>
+END
+svg shelf px=512 <<END
+<svg viewBox="0 0 240 160"><rect width="240" height="160" fill="#4a2c3d"/><rect y="70" width="240" height="8" fill="#7a4a45"/><rect y="150" width="240" height="8" fill="#7a4a45"/><g fill="#8a5648"><ellipse cx="40" cy="58" rx="26" ry="13"/><ellipse cx="104" cy="58" rx="22" ry="12"/><rect x="150" y="34" width="22" height="36" rx="6"/><rect x="182" y="26" width="22" height="44" rx="6"/><ellipse cx="60" cy="138" rx="30" ry="13"/><rect x="112" y="104" width="30" height="46" rx="8"/><ellipse cx="190" cy="138" rx="26" ry="12"/></g></svg>
+END
+spawn wall shelf at=6,5 scale=13 parallax=0.5 wrap=1 layer=-6 body=none
+tile # brick top=crust
+svg stove px=128 <<END
+<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="5" fill="#2b2733"/><rect x="10" y="22" width="44" height="32" rx="4" fill="#ff8a3a"/><path d="M16 54Q20 36 26 46Q32 26 38 46Q44 36 48 54Z" fill="#ffe08a"/><circle cx="16" cy="12" r="4" fill="#d9a066"/><circle cx="32" cy="12" r="4" fill="#d9a066"/><circle cx="48" cy="12" r="4" fill="#d9a066"/></svg>
+END
+tile s stove single=1 name=stove tags=stove body=static light=1 intensity=6 range=5 lcolor=#ff9a4a
+tile ^ color=#f3ead9 spring=17 single=1 scale=1,0.2 lift=-0.4 body=static
+tile o circle color=#ffe08a scale=0.35 collect=crumbs
+tile W window single=1 scale=3 trigger=1 body=static name=goal lift=1
+spawn bun bun control=platformer feel=1 speed=6.5 jump=11.5 hp=1 layer=2
+tile @ @bun
+map shop <<END
+...............................................#
+...............................................#
+...........................oo..................#
+..........................####.................#
+...............o.....................o.......W.#
+.........o....###..................#######..####
+....o...###.....................###.............
+....................s.........^.................
+.@....#....s####...######..#####................
+########..#######..######..#####................
+END
+camera follow=bun ortho=10 bounds=shop lead=2
+spawn moon circle at=8,8 scale=2.4 color=#fff1cf glow=0.6 parallax=0.2 layer=-8 body=none
+ui warm x=28 y=26 w=260 h=16 round=8 fill=1 bar=#ff9a4a bg=#00000066
+ui word x=28 y=50 size=1.6 text="Warm"
+game <<END
+fn start() { vars.warm = 1.0; vars.crumbs = 0; vars.ledge = get("bun").pos; }
+fn update(dt) {
+  let me = get("bun"); if me == () { return; }
+  let hot = false;
+  for s in tagged("stove") { if distance(s.pos, me.pos) < 1.4 { hot = true; } }
+  vars.warm = clamp(vars.warm + if hot { dt * 0.6 } else { -dt / 14.0 }, 0.0, 1.0);
+  ui_bar("warm", vars.warm);
+  ui("word", if vars.warm > 0.6 { "Warm" } else if vars.warm > 0.25 { "Lukewarm" } else { "Nearly stale" });
+  if vars.warm <= 0.0 { lose("Cold bread. Nobody wants cold bread"); }
+  // a fall costs a quarter of the warmth, and puts you back where you last stood
+  if me.grounded && raycast(me.pos, vec3(0.0, -1.0, 0.0), 0.9) != () { vars.ledge = me.pos; }
+  if me.y < -3.0 { vars.warm -= 0.25; me.vel = vec3(0.0, 0.0, 0.0); me.pos = vars.ledge + vec3(-0.6, 0.5, 0.0); sound("lose", 0.4); shake(0.2); }
+}
+END
+script bun <<END
+fn enter(other) { if other.name.starts_with("goal") { win("Still warm, with " + vars.crumbs + " crumbs"); } }
+END

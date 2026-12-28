@@ -1,0 +1,52 @@
+title Dust Bunnies
+// You are a small vacuum cleaner. Everything under the bed wants a hug. Last ninety seconds.
+mode topdown
+style comic
+touch tall=1
+env background=#2b2f4a vignette=0.35
+svg vac px=128 <<END
+<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#e2503f"/><circle cx="32" cy="32" r="17" fill="#ffd9a0"/><circle cx="25" cy="30" r="4" fill="#20182a"/><circle cx="40" cy="30" r="4" fill="#20182a"/><path d="M25 40Q32 46 40 40" stroke="#20182a" stroke-width="3" fill="none"/></svg>
+END
+svg bunny px=96 <<END
+<svg viewBox="0 0 64 64"><path d="M20 26Q12 2 22 4Q30 8 28 24M36 24Q38 4 46 4Q54 8 44 28" fill="#b9b6cf"/><circle cx="32" cy="40" r="21" fill="#cfccdf"/><circle cx="25" cy="38" r="3.5" fill="#2a2438"/><circle cx="39" cy="38" r="3.5" fill="#2a2438"/><path d="M8 40L2 36M10 50L4 54M56 40L62 36M54 50L60 54" stroke="#cfccdf" stroke-width="4"/></svg>
+END
+spawn rug square scale=160 color=#474d75 texture=dots uv=80 layer=-9 body=none
+spawn vac vac control=topdown speed=5.5 hp=5 flash=1 layer=3 body=dynamic
+prefab bunny <<BODY
+spawn {id} bunny scale=1.1 hp=1 ai=chase speed=2.7 sight=60 hurts=player damage=1 trigger=1 body=kinematic tags=bunny
+BODY
+prefab fluff <<BODY
+spawn {id} circle scale=0.25 color=#ffd27a trigger=1 body=none tags=fluff
+BODY
+camera follow=vac ortho=12
+ui time x=640 y=22 size=3.4 align=center text="90"
+ui hp x=28 y=28 w=220 h=14 round=7 fill=1 bar=#ff7a62 bg=#ffffff22
+ui xp x=28 y=50 w=220 h=8 round=4 fill=0 bar=#ffd27a bg=#ffffff22
+ui got x=1252 y=26 size=2 align=right text="0 bunnies"
+game <<END
+fn start() { vars.got = 0; vars.xp = 0; vars.level = 1; vars.rate = 0.55; vars.shots = 1; vars.pull = 2.5; vars.fire = 0.0; vars.next = 0.5; }
+fn update(dt) {
+  let me = get("vac"); if me == () { return; }
+  let t = time();
+  if t >= 90.0 { win("All clean. " + vars.got + " bunnies, level " + vars.level); return; }
+  // more and more of them, from outside the picture
+  if t > vars.next && count("bunny") < 140 { vars.next = t + max(0.07, 0.6 - t * 0.012); spawn("bunny", me.pos + from_angle(rand(0.0, 360.0)) * 14.0); }
+  // buttons fly at the nearest one by themselves
+  let foe = nearest("bunny", me.pos);
+  if t > vars.fire && foe != () && distance(foe.pos, me.pos) < 8.0 {
+    vars.fire = t + vars.rate; sound("pip"); let a = angle(foe.pos - me.pos);
+    for i in 0..vars.shots { me.shoot(from_angle(a + (i - (vars.shots - 1) / 2.0) * 14.0), 14.0, #{ damage: 1, hurts: "bunny", color: "#fff1c9", life: 0.9 }); }
+  }
+  // fluff comes to you
+  for f in near("fluff", me.pos, vars.pull) {
+    let d = me.pos - f.pos;
+    if length(d) < 0.7 { f.destroy(); vars.xp += 1; sound("tick"); } else { f.pos += normalize(d) * dt * 10.0; }
+  }
+  let need = 4 + vars.level * 4;
+  if vars.xp >= need && !talking() { vars.xp -= need; vars.level += 1; sound("powerup"); ask("Level " + vars.level, "What do you want?", ["Faster buttons", "One more button", "Stronger pull"], "chosen"); }
+  ui("time", "" + ceil(90.0 - t).to_int()); ui_bar("hp", me.hp / 5.0); ui_bar("xp", vars.xp / (need + 0.0)); ui("got", "" + vars.got + " bunnies");
+}
+fn chosen(n, words) { if n == 0 { vars.rate *= 0.75; } if n == 1 { vars.shots += 1; } if n == 2 { vars.pull += 1.5; } }
+fn death(e) { if e.has_tag("bunny") { vars.got += 1; burst(e.pos, "#cfccdf", 10, 4.0); spawn("fluff", e.pos); } }
+END
+sfx pip wave=square from=900 to=500 dur=0.05 vol=0.15 vary=0.1

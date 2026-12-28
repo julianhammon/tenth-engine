@@ -1,0 +1,71 @@
+title It Hears You
+// A cellar, three candles, and something blind. It cannot see you. It hears you run.
+style real
+env sky=#020308 sun_power=0 ambient=0.06 fog=0.02 exposure=1.5 vignette=0.5
+spawn floor plane at=15,0,13 scale=34,1,30 texture=wet color=#39332e uv=10 surface=stone
+spawn roof cube at=15,3.1,13 scale=34,0.2,30 color=#1d1a18 body=none
+spawn me capsule at=2,1,2 scale=0.7,1.7,0.7 control=fps speed=2.4 steps=1 hp=1 tags=player color=#554433
+camera follow=me mode=first fov=70
+light match pos=2,1.4,2 color=#ffc48a intensity=1.4 range=10
+prefab candle <<BODY
+spawn {id} cylinder at=0,0.5,0 scale=0.16,0.5,0.16 color=#e9dcc0 body=none tags=candle use="Light the candle" reach=2
+spawn {id}_box cube at=0,-0.55,0 scale=4,1,4 color=#4d3524 texture=wood parent={id}
+script {id} <<END
+fn use(by) { if !this.has_tag("lit") { this.add_tag("lit"); vars.lit += 1; sound("match"); cmd("set " + this.name + " light=1 intensity=30 range=12 lcolor=#ffc07a emit=fire rate=14 esize=0.25 use=none"); } }
+END
+BODY
+model figure <<END
+join capsule at=0,1.15,0 size=0.34,1.1,0.26 name=body color=#b9aea2
+join sphere at=0,1.9,0.02 size=0.24,0.34,0.26 name=head color=#cfc4b6
+join capsule at=0.26,1.05,0 size=0.09,1.25,0.09 turn=0,0,8 name=arm color=#b9aea2 mirror=1
+join capsule at=0.1,0.42,0 size=0.12,0.9,0.12 name=leg color=#a89d92 mirror=1
+melt 0.06
+rig human
+push at=0,1.86,0.16 r=0.06 by=-0.05
+END
+tile # cube color=#8a7a68 texture=bricks tall=1.6 uv=1
+tile c candle
+tile D cube single=1 name=door scale=0.9,1.5,0.9 color=#6b4a2c texture=wood body=static tags=door
+tile @ @me
+tile X figure scale=2.1 name=it lift=0.55 hurts=player damage=1 body=kinematic trigger=1 sound=breath loud=0.7 heard=9
+map cellar size=2 <<END
+################
+#@..#....#....c#
+#...#..#.#..####
+##.##..#.#.....#
+#......#...#...#
+#.######.###.###
+#.#c...#...#...#
+#.####.###.#.#.#
+#......#...#.#.#
+####.###.###.#.#
+#c...#....X..#.D
+################
+END
+sfx match wave=noise from=5000 to=1200 dur=0.35 vol=0.4 echo=0.4
+sfx breath wave=noise from=420 to=240 dur=1.6 attack=0.5 vol=0.35 echo=0.5
+ui note x=640 y=640 size=1.8 align=center color=#d9c7a8 text="Three candles open the door. Do not run"
+game <<END
+fn start() { vars.lit = 0; after(7.0, "quiet"); }
+fn quiet() { ui("note", ""); }
+fn update(dt) {
+  let me = get("me"); if me == () { return; }
+  me.speed = if key("shift") { 5.2 } else { 2.4 };
+  // the match is held in front of the eyes, and flickers
+  let m = get("match"); m.pos = cam_pos() + look_dir() * 0.35 + vec3(0.0, -0.25, 0.0); cmd("set match intensity=" + (1.4 + noise(time() * 6.0, 0.0) * 0.5));
+  if vars.lit == 3 && exists("door1") { get("door1").destroy(); sound("door"); ui("note", "The door is open"); after(4.0, "quiet"); }
+  if vars.lit == 3 && me.x > 30.6 { win("You were very quiet"); }
+}
+END
+script it1 <<END
+fn start() { this.set("till", 0.0); }
+fn update(dt) {
+  let me = get("me"); if me == () { return; }
+  let far = distance(me.pos, this.pos);
+  let running = key("shift") && me.moving;
+  // running is heard through half the cellar, walking only from close by
+  if (running && far < 16.0) || (me.moving && far < 3.2) { this.set("goal", me.pos); this.set("till", time() + 5.0); }
+  if time() < this.get("till", 0.0) { go_to(this, this.get("goal", this.pos), if running { 3.6 } else { 2.0 }); }
+  else if !this.moving { let c = choose(tiles("cellar", ".")); go_to(this, c, 1.1); }
+}
+END

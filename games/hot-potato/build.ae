@@ -1,0 +1,60 @@
+title Hot Potato
+// Four vegetables, one hot potato. Touch somebody to get rid of it. When it bangs, whoever holds it is soup.
+// Two people share a keyboard: arrows and W A S D. Empty chairs are played by the computer.
+style toon
+env sky=#f6c48f,#fbe6c6 sun=-0.4,-0.8,-0.35 ambient=0.5
+players most=4 keys2="left=a right=d up=w down=s"
+spawn table cylinder at=0,-0.5,0 scale=22,1,22 color=#d98f5c texture=wood uv=4 body=static
+spawn cloth cylinder at=0,0.01,0 scale=14,0.02,14 color=#7fae8c color2=#f4ead8 texture=checker uv=6 body=none
+prefab veg color=#f08a3a leaf=#4f9a3d tall=1.6 <<BODY
+spawn {id} capsule at=0,1,0 scale=1.2,{tall},1.2 color={color} control=topdown speed=6.5 tags=veg body=dynamic
+spawn {id}_a cone at=0,0.62,0 scale=0.5,0.4,0.5 color={leaf} parent={id}
+spawn {id}_e sphere at=0.2,0.16,0.46 scale=0.14,0.13,0.14 color=#1c1614 parent={id}
+spawn {id}_f sphere at=-0.2,0.16,0.46 scale=0.14,0.13,0.14 color=#1c1614 parent={id}
+BODY
+spawn one veg at=-5,0,0 color=#f08a3a tall=2 keys=arrows label="Carrot"
+spawn two veg at=5,0,0 color=#d8433a owner=2 label="Tomato"
+spawn three veg at=0,0,-5 color=#7b4f9e owner=3 label="Beet"
+spawn four veg at=0,0,5 color=#7fb04a owner=4 label="Pea"
+spawn potato sphere scale=0.9,0.7,0.8 color=#c99a55 texture=noise emit=smoke rate=16 body=none
+camera pos=0,15,13 look=0,0,0.8 fov=44
+ui top x=640 y=22 size=2.8 align=center color=#4a2a1c shadow=0 text="Pass it on!"
+sfx bang echo=0.3 <<END
+wave=sine from=110 to=35 dur=0.5
+wave=noise from=900 to=80 dur=0.5
+END
+game <<END
+fn start() { vars.lives = #{ one: 3, two: 3, three: 3, four: 3 }; vars.safe = 0.0; deal(); }
+fn deal() { let left = tagged("veg"); vars.holder = choose(left).name; vars.bang = time() + rand(6.0, 11.0); vars.safe = time() + 0.8; }
+fn update(dt) {
+  let who = get(vars.holder); if who == () { return; }
+  let t = time(); let left = vars.bang - t; let p = get("potato");
+  p.pos = who.pos + vec3(0.0, 1.9 + sin(t * 10.0) * 0.08, 0.0); p.glow = if left < 3.0 && int(t * 8.0) % 2 == 0 { 1.5 } else { 0.0 };
+  if frame() % 60 == 0 { sound(if left < 3.0 { "alarm" } else { "tick" }, 0.4); }
+  for v in tagged("veg") {
+    // whoever falls off the table comes back in the middle
+    if v.y < -4.0 { v.pos = vec3(0.0, 2.0, 0.0); v.vel = vec3(0.0, 0.0, 0.0); }
+    // the holder is a little faster, so nobody can run for ever
+    v.speed = if v.name == vars.holder { 7.6 } else { 6.5 };
+    if v.name != vars.holder && t > vars.safe && distance(v.pos, who.pos) < 1.6 { vars.holder = v.name; vars.safe = t + 0.7; sound("bounce"); popup("Yours!", v.pos + vec3(0.0, 2.0, 0.0), "red"); break; }
+    if !here(v) { think(v, who); }
+  }
+  if left <= 0.0 { bang(who); }
+}
+fn here(v) { let n = #{ one: 1, two: 2, three: 3, four: 4 }[v.name]; players().contains(n) || (n == 2 && vars.two_plays == true) }
+fn think(v, who) {
+  let to = if v.name == vars.holder { let best = (); let far = 99.0; for o in tagged("veg") { if o.name != v.name && distance(o.pos, v.pos) < far { far = distance(o.pos, v.pos); best = o; } } if best == () { return; } best.pos - v.pos }
+    else { normalize(v.pos - who.pos) * 2.0 - v.pos * 0.28 };
+  to.y = 0.0; let n = normalize(to) * v.speed * 0.86; v.vel = vec3(n.x, v.vel.y, n.z); v.yaw = deg(atan(n.x, n.z));
+}
+fn bang(who) {
+  sound("bang"); shake(0.6); burst(who.pos, "#ffb347", 90, 9.0);
+  let l = vars.lives; l[who.name] -= 1; vars.lives = l;
+  if l[who.name] == 0 { popup(who.label + " is soup", who.pos, "red"); who.destroy(); } else { popup("" + l[who.name] + " left", who.pos + vec3(0.0, 2.0, 0.0), "red"); }
+  let rest = tagged("veg"); if rest.len() == 1 { win(rest[0].label + " wins"); return; }
+  deal();
+}
+END
+script two <<END
+fn update(dt) { if key("w") || key("a") || key("s") || key("d") { vars.two_plays = true; } }
+END

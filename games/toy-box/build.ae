@@ -1,0 +1,47 @@
+title Toy Box
+// You are two centimetres tall, and the wind-up robots are awake. Pop all twelve with your cork gun.
+style real
+env sky=#8fb6d8,#f3e3cc sun=-0.55,-0.6,-0.35 sun_color=#ffe2b8 sun_power=3.4 ambient=0.45 bloom=0.4
+spawn floor plane scale=60 color=#b98a58 texture=wood uv=14 rough=0.4
+spawn wall cube at=0,6,-20 scale=44,14,1 color=#8fb0a6 body=static
+spawn wall2 cube at=-21,6,0 scale=1,14,44 color=#9dbbae body=static
+spawn wall3 cube at=21,6,0 scale=1,14,44 color=#9dbbae body=static
+spawn wall4 cube at=0,6,20 scale=44,14,1 color=#8fb0a6 body=static
+prefab block color=#c33 <<BODY
+spawn {id} cube at=0,1.5,0 scale=3 color={color} rough=0.5 body=static tags=block
+spawn {id}_in cube scale=0.78,0.78,1.02 color=#f0dcb4 parent={id}
+spawn {id}_in2 cube scale=1.02,0.78,0.78 color=#f0dcb4 parent={id}
+BODY
+spawn a block at=-8,0,-6 color=#d1483c rot=0,12,0
+spawn b block at=-8,3,-6 color=#3d7fc0 rot=0,31,0
+spawn c block at=7,0,-9 color=#e0a62e rot=0,-18,0
+spawn d block at=10,0,5 color=#4d9a5b rot=0,24,0
+spawn e block at=-5,0,8 color=#8a56a8 rot=0,-8,0
+spawn f block at=2,0,-1 color=#d1483c rot=0,40,0
+spawn ball sphere at=-14,2.5,3 scale=5 color=#e8e0d0 body=dynamic mass=0.4
+spawn ball2 sphere at=14,2,-14 scale=4 color=#c23d5a body=dynamic mass=0.3
+spawn pencil cylinder at=0,0.5,13 scale=1,14,1 rot=0,20,90 color=#e6b73a body=static
+prefab robot <<BODY
+spawn {id} cube at=0,1.1,0 scale=1.1,1.2,0.8 color=#b9c3cc metal=1 rough=0.28 body=dynamic hp=3 hpbar=1 ai=wander,chase speed=4.2 sight=18 room=2 hurts=player damage=1 tags=enemy
+spawn {id}_head cube at=0,0.75,0 scale=0.7,0.42,0.8 color=#cf5a3c metal=1 rough=0.35 parent={id}
+spawn {id}_eye sphere at=0.18,0.78,0.44 scale=0.16,0.14,0.16 color=#ffe9a0 glow=5 lamp=0 parent={id}
+spawn {id}_eye2 sphere at=-0.18,0.78,0.44 scale=0.16,0.14,0.16 color=#ffe9a0 glow=5 lamp=0 parent={id}
+spawn {id}_key torus at=0,0.1,-0.75 scale=0.5,0.12,0.5 rot=90,0,0 color=#d9b04a metal=1 parent={id}
+spawn {id}_legl cube at=0.28,-0.68,0 scale=0.28,0.4,0.5 color=#5c646e parent={id}
+spawn {id}_legr cube at=-0.28,-0.68,0 scale=0.28,0.4,0.5 color=#5c646e parent={id}
+BODY
+scatter robot* robot count=12 area=34 hole=12 gap=4 seed=4
+spawn me capsule at=0,1,8 rot=0,180,0 scale=0.8,1.8,0.8 control=fps speed=7 jump=9 shot=38 every=0.3 hp=6 tags=player color=#e8c79a
+camera follow=me mode=first fov=76
+ui left x=28 y=24 size=2.6 text="12 robots"
+ui hp x=28 y=62 w=220 h=12 round=6 fill=1 bar=#d1483c bg=#00000055
+ui aim x=640 y=344 size=2.2 align=center text="+" color=#ffffffcc
+game <<END
+fn update(dt) {
+  let left = count("enemy"); let me = get("me"); if me == () { return; }
+  ui("left", "" + left + " robots"); ui_bar("hp", me.hp / 6.0);
+  if left == 0 { win("Bedtime for robots, in " + fmt(time(), 0) + " seconds"); }
+}
+fn death(e) { if e.has_tag("enemy") { sound("clank"); burst(e.pos, "#ffd27a", 40, 7.0); shake(0.2); } }
+END
+sfx clank wave=square from=700 to=120 dur=0.25 vol=0.35 ring=300 vary=0.15
